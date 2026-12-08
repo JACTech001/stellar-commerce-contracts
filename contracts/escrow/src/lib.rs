@@ -277,4 +277,49 @@ mod test {
         assert_eq!(client.get_escrow(&4).status, EscrowStatus::Cancelled);
         assert_eq!(client.try_fund(&4), Err(Ok(EscrowError::UnauthorizedState)));
     }
+
+    #[test]
+    fn rejects_invalid_terms_and_funding_at_expiry() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let admin = Address::generate(&env);
+        let buyer = Address::generate(&env);
+        let seller = Address::generate(&env);
+        let token_address = env.register_stellar_asset_contract(admin.clone());
+        let contract_id = env.register(EscrowContract, (&admin,));
+        let client = EscrowContractClient::new(&env, &contract_id);
+
+        let expiry = env.ledger().sequence() + 10;
+        assert_eq!(
+            client.try_create(&10, &buyer, &seller, &token_address, &0, &expiry),
+            Err(Ok(EscrowError::InvalidTerms))
+        );
+
+        client.create(&11, &buyer, &seller, &token_address, &100, &expiry);
+        env.ledger().with_mut(|ledger| ledger.sequence_number = expiry);
+        assert_eq!(
+            client.try_fund(&11),
+            Err(Ok(EscrowError::EscrowExpired))
+        );
+        assert_eq!(client.get_escrow(&11).status, EscrowStatus::Created);
+    }
+
+    #[test]
+    fn insufficient_balance_does_not_advance_escrow_state() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let admin = Address::generate(&env);
+        let buyer = Address::generate(&env);
+        let seller = Address::generate(&env);
+        let token_address = env.register_stellar_asset_contract(admin.clone());
+        let contract_id = env.register(EscrowContract, (&admin,));
+        let client = EscrowContractClient::new(&env, &contract_id);
+
+        let expiry = env.ledger().sequence() + 100;
+        client.create(&12, &buyer, &seller, &token_address, &100, &expiry);
+        assert!(client.try_fund(&12).is_err());
+        assert_eq!(client.get_escrow(&12).status, EscrowStatus::Created);
+        assert_eq!(token::Client::new(&env, &token_address).balance(&contract_id), 0);
+    }
+
 }

@@ -135,7 +135,8 @@ impl EscrowContract {
         Ok(())
     }
 
-    /// Buyer may reclaim funds only once the expiry ledger is reached.
+    /// Anyone may trigger the refund after expiry; funds always return to the fixed buyer.
+    /// This avoids permanently locking funds if the buyer becomes inactive.
     pub fn refund(env: &Env, id: u64) -> Result<(), EscrowError> {
         let mut escrow = Self::load(env, id)?;
         if escrow.status != EscrowStatus::Funded {
@@ -145,7 +146,7 @@ impl EscrowContract {
             return Err(EscrowError::ExpiryNotReached);
         }
 
-        escrow.buyer.require_auth();
+        // Permissionless trigger: the beneficiary is immutable and cannot be redirected.
         let client = token::Client::new(env, &escrow.token);
         client.transfer(&env.current_contract_address(), &escrow.buyer, &escrow.amount);
 

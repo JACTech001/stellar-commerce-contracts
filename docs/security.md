@@ -2,16 +2,27 @@
 
 This repository is experimental and must not be used to custody production funds.
 
-Before escrow methods are merged, reviewers must verify:
+## Implemented lifecycle controls
 
-- Every privileged action requires explicit authorization.
-- Customer, merchant, beneficiary and token addresses are validated.
-- Exact amounts and checked arithmetic are used.
-- Duplicate funding, release and refund attempts are rejected.
-- Token transfer failures cannot leave inconsistent escrow state.
-- Agreement terms cannot be silently changed after funding.
-- Asset disablement cannot strand already-funded escrows.
-- Expiry boundaries and competing release/refund calls are covered by tests.
-- Storage TTL, event semantics and upgrade authority are documented.
+- Every buyer-controlled transition requires explicit buyer authorization.
+- Escrow IDs are unique; duplicate creation is rejected.
+- Buyer, seller, token, amount and expiry terms are immutable after creation.
+- Amounts use i128 integer units; zero and negative amounts are rejected.
+- Funding transfers the exact agreed amount through the Soroban token interface.
+- Release and refund are limited to FUNDED escrows and can occur only once.
+- Refund is blocked until the configured expiry ledger is reached.
+- Cancellation is limited to unfunded agreements.
+- Token transfer and state mutation execute in the same Soroban invocation, so a failed transfer reverts the invocation.
+
+## Required review before production
+
+- Independently review authorization and token transfer behavior with Soroban SDK 30.0.0.
+- Decide and enforce an explicit supported-asset policy; currently any supplied token contract address is accepted.
+- Define dispute handling, seller protections, and the commercial meaning of buyer-authorized release/refund.
+- Add persistent storage TTL extension and test long-lived escrow behavior.
+- Test malicious or incompatible token contracts and insufficient balances.
+- Test expiry boundaries, competing release/refund calls, duplicate IDs, and all invalid state transitions.
+- Review event schemas, contract upgrade authority, and operational recovery procedures.
+- Perform independent security review/audit and testnet exercises before any mainnet deployment.
 
 Report vulnerabilities privately to the repository maintainer rather than opening a public issue with exploit details.

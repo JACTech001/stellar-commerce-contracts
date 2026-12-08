@@ -185,7 +185,7 @@ impl EscrowContract {
 #[cfg(test)]
 mod test {
     use super::*;
-    use soroban_sdk::{testutils::Address as _, token::StellarAssetClient};
+    use soroban_sdk::{testutils::{Address as _, Ledger}, token::StellarAssetClient};
 
     #[test]
     fn buyer_funds_and_releases_exact_amount_to_seller() {
@@ -208,7 +208,7 @@ mod test {
         client.release(&1);
         assert_eq!(token.balance(&seller), 250);
         assert_eq!(token.balance(&contract_id), 0);
-        assert_eq!(client.get_escrow(&1).unwrap().status, EscrowStatus::Released);
+        assert_eq!(client.get_escrow(&1).status, EscrowStatus::Released);
     }
 
     #[test]
@@ -233,7 +233,7 @@ mod test {
         let token = token::Client::new(&env, &token_address);
         assert_eq!(token.balance(&buyer), 1_000);
         assert_eq!(token.balance(&contract_id), 0);
-        assert_eq!(client.get_escrow(&2).unwrap().status, EscrowStatus::Refunded);
+        assert_eq!(client.get_escrow(&2).status, EscrowStatus::Refunded);
     }
 
     #[test]
@@ -273,7 +273,7 @@ mod test {
         let expiry = env.ledger().sequence() + 100;
         client.create(&4, &buyer, &seller, &token_address, &100, &expiry);
         client.cancel(&4);
-        assert_eq!(client.get_escrow(&4).unwrap().status, EscrowStatus::Cancelled);
+        assert_eq!(client.get_escrow(&4).status, EscrowStatus::Cancelled);
         assert_eq!(client.try_fund(&4), Err(Ok(EscrowError::UnauthorizedState)));
     }
 }

@@ -4,7 +4,8 @@ This repository is experimental and must not be used to custody production funds
 
 ## Implemented lifecycle controls
 
-- Every buyer-controlled transition requires explicit buyer authorization.
+- Buyer-controlled transitions require explicit buyer authorization.
+- Expiry refunds are permissionless to trigger, but the immutable buyer is the only refund beneficiary; no caller can redirect the funds.
 - Escrow IDs are unique; duplicate creation is rejected.
 - Buyer, seller, token, amount and expiry terms are immutable after creation.
 - Amounts use i128 integer units; zero and negative amounts are rejected.
@@ -18,7 +19,7 @@ This repository is experimental and must not be used to custody production funds
 
 - Independently review authorization and token transfer behavior with Soroban SDK 30.0.0.
 - Decide and enforce an explicit supported-asset policy; currently any supplied token contract address is accepted.
-- Define dispute handling, seller protections, and the commercial meaning of buyer-authorized release/refund.
+- Define dispute handling, seller protections, and the commercial meaning of buyer-authorized release.
 - Add persistent storage TTL extension and test long-lived escrow behavior.
 - Test malicious or incompatible token contracts and insufficient balances.
 - Test expiry boundaries, competing release/refund calls, duplicate IDs, and all invalid state transitions.

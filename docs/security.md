@@ -9,7 +9,7 @@ This repository is experimental and must not be used to custody production funds
 - Escrow IDs are unique; duplicate creation is rejected.
 - Buyer, seller, token, amount and expiry terms are immutable after creation.
 - Amounts use i128 integer units; zero and negative amounts are rejected.
-- Escrow creation is limited to token contracts enabled by the administrator; unsupported assets are rejected.
+- Escrow creation and funding are limited to token contracts enabled by the administrator; disabling an asset blocks new funding but does not prevent release or refund of already-funded escrows.
 - Persistent escrow records and the contract instance have their TTL refreshed during contract use.
 - Funding transfers the exact agreed amount through the Soroban token interface.
 - Release and refund are limited to FUNDED escrows and can occur only once.
@@ -20,7 +20,7 @@ This repository is experimental and must not be used to custody production funds
 ## Required review before production
 
 - Independently review authorization and token transfer behavior with Soroban SDK 30.0.0.
-- Define the operational process for administrator-managed supported assets, including verification of token contract addresses and safe key custody.
+- Define the operational process for administrator-managed supported assets, including verification of token contract addresses, safe key custody and emergency disablement.
 - Define dispute handling, seller protections, and the commercial meaning of buyer-authorized release.
 - Validate TTL thresholds against the target network's protocol limits and exercise long-lived records on Testnet.
 - Test malicious or incompatible token contracts and insufficient balances.

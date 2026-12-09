@@ -22,7 +22,7 @@ This repository is experimental and must not be used to custody production funds
 - Independently review authorization and token transfer behavior with Soroban SDK 30.0.0.
 - Define the operational process for administrator-managed supported assets, including verification of token contract addresses, safe key custody and emergency disablement.
 - Define dispute handling, seller protections, and the commercial meaning of buyer-authorized release.
-- Validate TTL thresholds against the target network's protocol limits and exercise long-lived records on Testnet.
+- Validate the 30-day expiry cap, 7-day recovery grace and TTL extension behavior against the target network's protocol limits; exercise long-lived records on Testnet.
 - Test malicious or incompatible token contracts and insufficient balances.
 - Test expiry boundaries, competing release/refund calls, duplicate IDs, and all invalid state transitions.
 - Review event schemas, contract upgrade authority, and operational recovery procedures.

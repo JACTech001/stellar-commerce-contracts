@@ -7,6 +7,8 @@ use soroban_sdk::{
 const ADMIN: soroban_sdk::Symbol = symbol_short!("ADMIN");
 const ESCROW_TTL_THRESHOLD: u32 = 200_000;
 const ESCROW_TTL_EXTEND_TO: u32 = 500_000;
+const MAX_ESCROW_DURATION_LEDGERS: u32 = 518_400;
+const ESCROW_TTL_GRACE_LEDGERS: u32 = 120_960;
 
 #[derive(Clone)]
 #[contracttype]
@@ -104,7 +106,12 @@ impl EscrowContract {
             return Err(EscrowError::UnsupportedToken);
         }
 
-        if amount <= 0 || buyer == seller || expires_at <= env.ledger().sequence() {
+        let current_ledger = env.ledger().sequence();
+        if amount <= 0
+            || buyer == seller
+            || expires_at <= current_ledger
+            || expires_at - current_ledger > MAX_ESCROW_DURATION_LEDGERS
+        {
             return Err(EscrowError::InvalidTerms);
         }
 
@@ -122,8 +129,11 @@ impl EscrowContract {
             expires_at,
             status: EscrowStatus::Created,
         };
+        if Self::required_ttl(env, &escrow) > env.storage().max_ttl() {
+            return Err(EscrowError::InvalidTerms);
+        }
         env.storage().persistent().set(&key, &escrow);
-        env.storage().persistent().extend_ttl(&key, ESCROW_TTL_THRESHOLD, ESCROW_TTL_EXTEND_TO);
+        Self::extend_escrow_ttl(env, &key, &escrow);
         env.events().publish((symbol_short!("escrow"), symbol_short!("created")), id);
         Ok(())
     }
@@ -216,17 +226,34 @@ impl EscrowContract {
         env.storage().instance().extend_ttl(ESCROW_TTL_THRESHOLD, ESCROW_TTL_EXTEND_TO);
     }
 
+    fn required_ttl(env: &Env, escrow: &Escrow) -> u32 {
+        let remaining = match escrow.status {
+            EscrowStatus::Created | EscrowStatus::Funded => {
+                escrow.expires_at.saturating_sub(env.ledger().sequence())
+                    .saturating_add(ESCROW_TTL_GRACE_LEDGERS)
+            }
+            _ => 0,
+        };
+        ESCROW_TTL_EXTEND_TO.max(remaining)
+    }
+
+    fn extend_escrow_ttl(env: &Env, key: &DataKey, escrow: &Escrow) {
+        let ttl = Self::required_ttl(env, escrow);
+        env.storage().instance().extend_ttl(ttl, ttl);
+        env.storage().persistent().extend_ttl(key, ttl, ttl);
+    }
+
     fn load(env: &Env, id: u64) -> Result<Escrow, EscrowError> {
         let key = DataKey::Escrow(id);
         let escrow = env.storage().persistent().get(&key).ok_or(EscrowError::NotFound)?;
-        env.storage().persistent().extend_ttl(&key, ESCROW_TTL_THRESHOLD, ESCROW_TTL_EXTEND_TO);
+        Self::extend_escrow_ttl(env, &key, &escrow);
         Ok(escrow)
     }
 
     fn save(env: &Env, escrow: &Escrow) {
         let key = DataKey::Escrow(escrow.id);
         env.storage().persistent().set(&key, escrow);
-        env.storage().persistent().extend_ttl(&key, ESCROW_TTL_THRESHOLD, ESCROW_TTL_EXTEND_TO);
+        Self::extend_escrow_ttl(env, &key, escrow);
     }
 }
 
@@ -346,6 +373,17 @@ mod test {
         let expiry = env.ledger().sequence() + 10;
         assert_eq!(
             client.try_create(&10, &buyer, &seller, &token_address, &0, &expiry),
+            Err(Ok(EscrowError::InvalidTerms))
+        );
+        assert_eq!(
+            client.try_create(
+                &13,
+                &buyer,
+                &seller,
+                &token_address,
+                &100,
+                &(env.ledger().sequence() + MAX_ESCROW_DURATION_LEDGERS + 1),
+            ),
             Err(Ok(EscrowError::InvalidTerms))
         );
 

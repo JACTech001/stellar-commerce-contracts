@@ -135,6 +135,9 @@ impl EscrowContract {
         if escrow.status != EscrowStatus::Created {
             return Err(EscrowError::UnauthorizedState);
         }
+        if !Self::is_supported_token(env, escrow.token.clone()) {
+            return Err(EscrowError::UnsupportedToken);
+        }
         if env.ledger().sequence() >= escrow.expires_at {
             return Err(EscrowError::EscrowExpired);
         }
@@ -396,8 +399,23 @@ mod test {
         );
         client.set_supported_token(&token_address, &true);
         assert!(client.is_supported_token(&token_address));
+        StellarAssetClient::new(&env, &token_address).mint(&buyer, &100);
         client.create(&20, &buyer, &seller, &token_address, &100, &expiry);
-        assert_eq!(client.get_escrow(&20).status, EscrowStatus::Created);
+
+        // Disabling an asset blocks new funding, but does not trap already-funded escrow.
+        client.set_supported_token(&token_address, &false);
+        assert_eq!(
+            client.try_fund(&20),
+            Err(Ok(EscrowError::UnsupportedToken))
+        );
+        client.set_supported_token(&token_address, &true);
+        client.fund(&20);
+        client.set_supported_token(&token_address, &false);
+        env.ledger().with_mut(|ledger| ledger.sequence_number = expiry);
+        env.set_auths(&[]);
+        client.refund(&20);
+        assert_eq!(client.get_escrow(&20).status, EscrowStatus::Refunded);
+        assert_eq!(token::Client::new(&env, &token_address).balance(&buyer), 100);
     }
 
     #[test]

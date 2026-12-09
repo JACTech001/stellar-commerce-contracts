@@ -16,13 +16,15 @@ Only these transitions are supported:
 - FUNDED -> RELEASED
 - FUNDED -> REFUNDED (at or after expiry)
 
-The buyer authorizes creation, funding, release, cancellation and refund. Seller and token addresses, amount and expiry cannot be changed after creation. The contract uses the Soroban token interface and transfers funds atomically with the state transition.
+The buyer authorizes creation, funding, release and cancellation. Expiry refunds are permissionless to trigger, but the immutable buyer remains the only beneficiary. Seller and token addresses, amount and expiry cannot be changed after creation. The contract uses the Soroban token interface and transfers funds atomically with the state transition.
+
+The administrator manages a small supported-token allowlist in instance storage. Escrow records use persistent storage and refresh their TTL on creation, updates and reads.
 
 ## Deliberate limitations
 
-This first lifecycle iteration has no dispute arbitration, partial release, fee, multi-party approval, pause switch, token allowlist, or admin override. Release is buyer-authorized; refund is buyer-authorized after expiry. These rules are intentionally narrow and must be reviewed against the product's merchant/customer agreement before production use.
+This first lifecycle iteration has no dispute arbitration, partial release, fee, multi-party approval, pause switch, or admin override. Release is buyer-authorized; refund is buyer-authorized after expiry. These rules are intentionally narrow and must be reviewed against the product's merchant/customer agreement before production use.
 
-Persistent storage TTL management and a production asset policy remain required hardening work.
+TTL thresholds must still be validated against the target network and long-lived Testnet behavior. Asset contract addresses must be verified before the administrator enables them.
 
 ## Trust boundaries
 

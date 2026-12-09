@@ -381,7 +381,6 @@ mod test {
     #[test]
     fn unsupported_assets_are_rejected_until_admin_enables_them() {
         let env = Env::default();
-        env.mock_all_auths();
         let admin = Address::generate(&env);
         let buyer = Address::generate(&env);
         let seller = Address::generate(&env);

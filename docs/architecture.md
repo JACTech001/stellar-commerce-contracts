@@ -7,7 +7,7 @@ Each escrow is keyed by a caller-supplied unique u64 ID and stores immutable buy
 - CREATED: buyer-authorized agreement exists; no funds have moved.
 - FUNDED: the buyer has transferred the exact agreed token amount into the contract.
 - RELEASED: the buyer authorized transfer of the held amount to the pre-agreed seller.
-- REFUNDED: after the expiry ledger is reached, the buyer reclaimed the held amount.
+- REFUNDED: after the expiry ledger is reached, anyone may trigger return of the held amount to the immutable buyer.
 - CANCELLED: the buyer cancelled an agreement before funding.
 
 Only these transitions are supported:
@@ -22,7 +22,7 @@ The administrator manages a small supported-token allowlist in instance storage.
 
 ## Deliberate limitations
 
-This first lifecycle iteration has no dispute arbitration, partial release, fee, multi-party approval, pause switch, or admin override. Release is buyer-authorized; refund is buyer-authorized after expiry. These rules are intentionally narrow and must be reviewed against the product's merchant/customer agreement before production use.
+This first lifecycle iteration has no dispute arbitration, partial release, fee, multi-party approval, pause switch, or admin override. Release is buyer-authorized; refund is permissionless after expiry, with the buyer fixed as the only beneficiary. These rules are intentionally narrow and must be reviewed against the product's merchant/customer agreement before production use.
 
 TTL thresholds must still be validated against the target network and long-lived Testnet behavior. Asset contract addresses must be verified before the administrator enables them.
 

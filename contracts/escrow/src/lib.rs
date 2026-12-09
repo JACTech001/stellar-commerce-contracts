@@ -5,11 +5,58 @@ use soroban_sdk::{
 };
 
 const ADMIN: soroban_sdk::Symbol = symbol_short!("ADMIN");
+const ESCROW_TTL_THRESHOLD: u32 = 100_000;
+const ESCROW_TTL_EXTEND_TO: u32 = 500_000;
 
 #[derive(Clone)]
 #[contracttype]
 pub enum DataKey {
     Escrow(u64),
+    SupportedToken(Address),
+    #[test]
+    fn unsupported_assets_are_rejected_until_admin_enables_them() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let admin = Address::generate(&env);
+        let buyer = Address::generate(&env);
+        let seller = Address::generate(&env);
+        let token_address = env.register_stellar_asset_contract(admin.clone());
+        let contract_id = env.register(EscrowContract, (&admin,));
+        let client = EscrowContractClient::new(&env, &contract_id);
+        let expiry = env.ledger().sequence() + 100;
+
+        assert_eq!(
+            client.try_create(&20, &buyer, &seller, &token_address, &100, &expiry),
+            Err(Ok(EscrowError::UnsupportedToken))
+        );
+        client.set_supported_token(&token_address, &true);
+        assert!(client.is_supported_token(&token_address));
+        client.create(&20, &buyer, &seller, &token_address, &100, &expiry);
+        assert_eq!(client.get_escrow(&20).status, EscrowStatus::Created);
+    }
+
+    #[test]
+    fn escrow_reads_refresh_persistent_storage_ttl() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let admin = Address::generate(&env);
+        let buyer = Address::generate(&env);
+        let seller = Address::generate(&env);
+        let token_address = env.register_stellar_asset_contract(admin.clone());
+        let contract_id = env.register(EscrowContract, (&admin,));
+        let client = EscrowContractClient::new(&env, &contract_id);
+        client.set_supported_token(&token_address, &true);
+        let expiry = env.ledger().sequence() + 100;
+        client.create(&21, &buyer, &seller, &token_address, &100, &expiry);
+
+        env.ledger().with_mut(|ledger| ledger.sequence_number += 450_000);
+        let _ = client.get_escrow(&21);
+        let ttl = env.as_contract(&contract_id, || {
+            env.storage().persistent().get_ttl(&DataKey::Escrow(21))
+        });
+        assert!(ttl > ESCROW_TTL_THRESHOLD);
+    }
+
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -44,6 +91,7 @@ pub enum EscrowError {
     UnauthorizedState = 4,
     ExpiryNotReached = 5,
     EscrowExpired = 6,
+    UnsupportedToken = 7,
 }
 
 #[contract]
@@ -60,7 +108,22 @@ impl EscrowContract {
     }
 
     pub fn version(_env: &Env) -> u32 {
-        2
+        3
+    }
+
+    /// Enable or disable an asset. Only the configured contract administrator may change policy.
+    pub fn set_supported_token(
+        env: &Env,
+        token_address: Address,
+        enabled: bool,
+    ) {
+        let admin: Address = env.storage().instance().get(&ADMIN).expect("admin not initialized");
+        admin.require_auth();
+        env.storage().instance().set(&DataKey::SupportedToken(token_address), &enabled);
+    }
+
+    pub fn is_supported_token(env: &Env, token_address: Address) -> bool {
+        env.storage().instance().get(&DataKey::SupportedToken(token_address)).unwrap_or(false)
     }
 
     /// Create immutable terms. Funds move only when the buyer calls fund.
@@ -74,6 +137,10 @@ impl EscrowContract {
         expires_at: u32,
     ) -> Result<(), EscrowError> {
         buyer.require_auth();
+
+        if !Self::is_supported_token(env, token_address.clone()) {
+            return Err(EscrowError::UnsupportedToken);
+        }
 
         if amount <= 0 || buyer == seller || expires_at <= env.ledger().sequence() {
             return Err(EscrowError::InvalidTerms);
@@ -94,6 +161,7 @@ impl EscrowContract {
             status: EscrowStatus::Created,
         };
         env.storage().persistent().set(&key, &escrow);
+        env.storage().persistent().extend_ttl(&key, ESCROW_TTL_THRESHOLD, ESCROW_TTL_EXTEND_TO);
         env.events().publish((symbol_short!("escrow"), symbol_short!("created")), id);
         Ok(())
     }
@@ -175,11 +243,16 @@ impl EscrowContract {
     }
 
     fn load(env: &Env, id: u64) -> Result<Escrow, EscrowError> {
-        env.storage().persistent().get(&DataKey::Escrow(id)).ok_or(EscrowError::NotFound)
+        let key = DataKey::Escrow(id);
+        let escrow = env.storage().persistent().get(&key).ok_or(EscrowError::NotFound)?;
+        env.storage().persistent().extend_ttl(&key, ESCROW_TTL_THRESHOLD, ESCROW_TTL_EXTEND_TO);
+        Ok(escrow)
     }
 
     fn save(env: &Env, escrow: &Escrow) {
-        env.storage().persistent().set(&DataKey::Escrow(escrow.id), escrow);
+        let key = DataKey::Escrow(escrow.id);
+        env.storage().persistent().set(&key, escrow);
+        env.storage().persistent().extend_ttl(&key, ESCROW_TTL_THRESHOLD, ESCROW_TTL_EXTEND_TO);
     }
 }
 
@@ -198,6 +271,7 @@ mod test {
         let token_address = env.register_stellar_asset_contract(admin.clone());
         let contract_id = env.register(EscrowContract, (&admin,));
         let client = EscrowContractClient::new(&env, &contract_id);
+        client.set_supported_token(&token_address, &true);
         StellarAssetClient::new(&env, &token_address).mint(&buyer, &1_000);
 
         let expiry = env.ledger().sequence() + 100;
@@ -222,6 +296,7 @@ mod test {
         let token_address = env.register_stellar_asset_contract(admin.clone());
         let contract_id = env.register(EscrowContract, (&admin,));
         let client = EscrowContractClient::new(&env, &contract_id);
+        client.set_supported_token(&token_address, &true);
         StellarAssetClient::new(&env, &token_address).mint(&buyer, &1_000);
 
         let expiry = env.ledger().sequence() + 10;
@@ -247,6 +322,7 @@ mod test {
         let token_address = env.register_stellar_asset_contract(admin.clone());
         let contract_id = env.register(EscrowContract, (&admin,));
         let client = EscrowContractClient::new(&env, &contract_id);
+        client.set_supported_token(&token_address, &true);
         StellarAssetClient::new(&env, &token_address).mint(&buyer, &1_000);
 
         let expiry = env.ledger().sequence() + 100;
@@ -270,6 +346,7 @@ mod test {
         let token_address = env.register_stellar_asset_contract(admin.clone());
         let contract_id = env.register(EscrowContract, (&admin,));
         let client = EscrowContractClient::new(&env, &contract_id);
+        client.set_supported_token(&token_address, &true);
 
         let expiry = env.ledger().sequence() + 100;
         client.create(&4, &buyer, &seller, &token_address, &100, &expiry);
@@ -288,6 +365,7 @@ mod test {
         let token_address = env.register_stellar_asset_contract(admin.clone());
         let contract_id = env.register(EscrowContract, (&admin,));
         let client = EscrowContractClient::new(&env, &contract_id);
+        client.set_supported_token(&token_address, &true);
 
         let expiry = env.ledger().sequence() + 10;
         assert_eq!(
@@ -314,6 +392,7 @@ mod test {
         let token_address = env.register_stellar_asset_contract(admin.clone());
         let contract_id = env.register(EscrowContract, (&admin,));
         let client = EscrowContractClient::new(&env, &contract_id);
+        client.set_supported_token(&token_address, &true);
 
         let expiry = env.ledger().sequence() + 100;
         client.create(&12, &buyer, &seller, &token_address, &100, &expiry);

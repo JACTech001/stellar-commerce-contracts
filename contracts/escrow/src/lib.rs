@@ -260,7 +260,7 @@ impl EscrowContract {
 #[cfg(test)]
 mod test {
     use super::*;
-    use soroban_sdk::{testutils::{Address as _, Ledger}, token::StellarAssetClient};
+    use soroban_sdk::{testutils::{storage::{Instance as _, Persistent as _}, Address as _, Ledger}, token::StellarAssetClient};
 
     #[test]
     fn buyer_funds_and_releases_exact_amount_to_seller() {

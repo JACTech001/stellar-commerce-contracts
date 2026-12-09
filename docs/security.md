@@ -26,7 +26,7 @@ This repository is experimental and must not be used to custody production funds
 - Test malicious or incompatible token contracts and insufficient balances.
 - Test expiry boundaries, competing release/refund calls, duplicate IDs, and all invalid state transitions.
 - Review event schemas, contract upgrade authority, and operational recovery procedures.
-- Add explicit authorization tests for administrator asset changes and prove expiry refunds do not require a caller signature.
+- Keep authorization regression tests in CI and review them whenever privileged transitions or token-custody paths change.
 - Perform independent security review/audit and testnet exercises before any mainnet deployment.
 
 Report vulnerabilities privately to the repository maintainer rather than opening a public issue with exploit details.

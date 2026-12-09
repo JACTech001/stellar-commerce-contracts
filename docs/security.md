@@ -10,7 +10,7 @@ This repository is experimental and must not be used to custody production funds
 - Buyer, seller, token, amount and expiry terms are immutable after creation.
 - Amounts use i128 integer units; zero and negative amounts are rejected.
 - Escrow creation is limited to token contracts enabled by the administrator; unsupported assets are rejected.
-- Persistent escrow records have their TTL refreshed on creation, state updates and reads.
+- Persistent escrow records and the contract instance have their TTL refreshed during contract use.
 - Funding transfers the exact agreed amount through the Soroban token interface.
 - Release and refund are limited to FUNDED escrows and can occur only once.
 - Refund is blocked until the configured expiry ledger is reached.

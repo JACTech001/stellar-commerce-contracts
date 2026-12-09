@@ -24,7 +24,7 @@ The administrator manages a small supported-token allowlist in instance storage.
 
 This first lifecycle iteration has no dispute arbitration, partial release, fee, multi-party approval, pause switch, or admin override. Release is buyer-authorized; refund is permissionless after expiry, with the buyer fixed as the only beneficiary. These rules are intentionally narrow and must be reviewed against the product's merchant/customer agreement before production use.
 
-TTL thresholds must still be validated against the target network and long-lived Testnet behavior. Asset contract addresses must be verified before the administrator enables them.
+Escrow expiry is capped at 30 days. Persistent records and contract-instance TTL are extended to cover the active expiry plus a 7-day recovery grace period, subject to the network's maximum TTL. These limits must be validated on Testnet. Asset contract addresses must be verified before the administrator enables them.
 
 ## Trust boundaries
 

@@ -276,6 +276,8 @@ mod test {
         assert_eq!(client.try_refund(&2), Err(Ok(EscrowError::ExpiryNotReached)));
 
         env.ledger().with_mut(|ledger| ledger.sequence_number = expiry);
+        // Disable mocked account authorization: expiry refund must be permissionless.
+        env.set_auths(&[]);
         client.refund(&2);
         let token = token::Client::new(&env, &token_address);
         assert_eq!(token.balance(&buyer), 1_000);
@@ -385,6 +387,9 @@ mod test {
         let client = EscrowContractClient::new(&env, &contract_id);
         let expiry = env.ledger().sequence() + 100;
 
+        // Only the configured administrator may change the supported-asset list.
+        assert!(client.try_set_supported_token(&token_address, &true).is_err());
+        env.mock_all_auths();
         assert_eq!(
             client.try_create(&20, &buyer, &seller, &token_address, &100, &expiry),
             Err(Ok(EscrowError::UnsupportedToken))

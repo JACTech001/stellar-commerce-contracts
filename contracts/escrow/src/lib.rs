@@ -5,7 +5,7 @@ use soroban_sdk::{
 };
 
 const ADMIN: soroban_sdk::Symbol = symbol_short!("ADMIN");
-const ESCROW_TTL_THRESHOLD: u32 = 100_000;
+const ESCROW_TTL_THRESHOLD: u32 = 200_000;
 const ESCROW_TTL_EXTEND_TO: u32 = 500_000;
 
 #[derive(Clone)]

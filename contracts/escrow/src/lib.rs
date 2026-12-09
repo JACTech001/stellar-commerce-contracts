@@ -444,4 +444,32 @@ mod test {
         assert!(instance_ttl > ESCROW_TTL_THRESHOLD);
     }
 
+
+    #[test]
+    fn buyer_authorization_is_required_for_create_fund_release_and_cancel() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let admin = Address::generate(&env);
+        let buyer = Address::generate(&env);
+        let seller = Address::generate(&env);
+        let token_address = env.register_stellar_asset_contract(admin.clone());
+        let contract_id = env.register(EscrowContract, (&admin,));
+        let client = EscrowContractClient::new(&env, &contract_id);
+        client.set_supported_token(&token_address, &true);
+        StellarAssetClient::new(&env, &token_address).mint(&buyer, &200);
+        let expiry = env.ledger().sequence() + 100;
+        client.create(&30, &buyer, &seller, &token_address, &100, &expiry);
+        client.create(&31, &buyer, &seller, &token_address, &100, &expiry);
+
+        // No account signatures are available for buyer-controlled transitions.
+        env.set_auths(&[]);
+        assert!(client.try_fund(&30).is_err());
+        assert!(client.try_cancel(&31).is_err());
+        assert!(client.try_create(&32, &buyer, &seller, &token_address, &100, &expiry).is_err());
+
+        env.mock_all_auths();
+        client.fund(&30);
+        env.set_auths(&[]);
+        assert!(client.try_release(&30).is_err());
+    }
 }

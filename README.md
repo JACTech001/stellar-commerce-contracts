@@ -13,7 +13,7 @@ The Soroban escrow contract now implements a minimal token-custody lifecycle:
 - Cancel an agreement before funding.
 - Read escrow state and emit lifecycle events.
 - Restrict creation to administrator-enabled token contracts.
-- Refresh persistent escrow-record TTL when records are created, updated or read.
+- Refresh persistent escrow-record and contract-instance TTL as the contract is used.
 
 The first version intentionally has no dispute arbitration, partial release, fees, or admin override. The contract administrator configures the supported-token allowlist. See [the architecture](docs/architecture.md) and [security checklist](docs/security.md) before extending the design.
 

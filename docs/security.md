@@ -9,6 +9,8 @@ This repository is experimental and must not be used to custody production funds
 - Escrow IDs are unique; duplicate creation is rejected.
 - Buyer, seller, token, amount and expiry terms are immutable after creation.
 - Amounts use i128 integer units; zero and negative amounts are rejected.
+- Escrow creation is limited to token contracts enabled by the administrator; unsupported assets are rejected.
+- Persistent escrow records have their TTL refreshed on creation, state updates and reads.
 - Funding transfers the exact agreed amount through the Soroban token interface.
 - Release and refund are limited to FUNDED escrows and can occur only once.
 - Refund is blocked until the configured expiry ledger is reached.
@@ -18,12 +20,13 @@ This repository is experimental and must not be used to custody production funds
 ## Required review before production
 
 - Independently review authorization and token transfer behavior with Soroban SDK 30.0.0.
-- Decide and enforce an explicit supported-asset policy; currently any supplied token contract address is accepted.
+- Define the operational process for administrator-managed supported assets, including verification of token contract addresses and safe key custody.
 - Define dispute handling, seller protections, and the commercial meaning of buyer-authorized release.
-- Add persistent storage TTL extension and test long-lived escrow behavior.
+- Validate TTL thresholds against the target network's protocol limits and exercise long-lived records on Testnet.
 - Test malicious or incompatible token contracts and insufficient balances.
 - Test expiry boundaries, competing release/refund calls, duplicate IDs, and all invalid state transitions.
 - Review event schemas, contract upgrade authority, and operational recovery procedures.
+- Add explicit authorization tests for administrator asset changes and prove expiry refunds do not require a caller signature.
 - Perform independent security review/audit and testnet exercises before any mainnet deployment.
 
 Report vulnerabilities privately to the repository maintainer rather than opening a public issue with exploit details.

@@ -18,7 +18,7 @@ Only these transitions are supported:
 
 The buyer authorizes creation, funding, release and cancellation. Expiry refunds are permissionless to trigger, but the immutable buyer remains the only beneficiary. Seller and token addresses, amount and expiry cannot be changed after creation. The contract uses the Soroban token interface and transfers funds atomically with the state transition.
 
-The administrator manages a small supported-token allowlist in instance storage. Escrow records use persistent storage and refresh their TTL on creation, updates and reads.
+The administrator manages a small supported-token allowlist in instance storage. Escrow records use persistent storage and refresh their TTL on creation, updates and reads. Contract instance/code TTL is also refreshed during contract entrypoints so administrator configuration remains available.
 
 ## Deliberate limitations
 

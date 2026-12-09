@@ -61,10 +61,12 @@ impl EscrowContract {
     }
 
     pub fn admin(env: &Env) -> Address {
+        Self::bump_instance_ttl(env);
         env.storage().instance().get(&ADMIN).expect("contract administrator not initialized")
     }
 
-    pub fn version(_env: &Env) -> u32 {
+    pub fn version(env: &Env) -> u32 {
+        Self::bump_instance_ttl(env);
         3
     }
 
@@ -74,12 +76,14 @@ impl EscrowContract {
         token_address: Address,
         enabled: bool,
     ) {
+        Self::bump_instance_ttl(env);
         let admin: Address = env.storage().instance().get(&ADMIN).expect("admin not initialized");
         admin.require_auth();
         env.storage().instance().set(&DataKey::SupportedToken(token_address), &enabled);
     }
 
     pub fn is_supported_token(env: &Env, token_address: Address) -> bool {
+        Self::bump_instance_ttl(env);
         env.storage().instance().get(&DataKey::SupportedToken(token_address)).unwrap_or(false)
     }
 
@@ -93,6 +97,7 @@ impl EscrowContract {
         amount: i128,
         expires_at: u32,
     ) -> Result<(), EscrowError> {
+        Self::bump_instance_ttl(env);
         buyer.require_auth();
 
         if !Self::is_supported_token(env, token_address.clone()) {
@@ -125,6 +130,7 @@ impl EscrowContract {
 
     /// Transfer the exact agreed amount from buyer into this contract.
     pub fn fund(env: &Env, id: u64) -> Result<(), EscrowError> {
+        Self::bump_instance_ttl(env);
         let mut escrow = Self::load(env, id)?;
         if escrow.status != EscrowStatus::Created {
             return Err(EscrowError::UnauthorizedState);
@@ -145,6 +151,7 @@ impl EscrowContract {
 
     /// Buyer authorizes release to the seller fixed in the original terms.
     pub fn release(env: &Env, id: u64) -> Result<(), EscrowError> {
+        Self::bump_instance_ttl(env);
         let mut escrow = Self::load(env, id)?;
         if escrow.status != EscrowStatus::Funded {
             return Err(EscrowError::UnauthorizedState);
@@ -163,6 +170,7 @@ impl EscrowContract {
     /// Anyone may trigger the refund after expiry; funds always return to the fixed buyer.
     /// This avoids permanently locking funds if the buyer becomes inactive.
     pub fn refund(env: &Env, id: u64) -> Result<(), EscrowError> {
+        Self::bump_instance_ttl(env);
         let mut escrow = Self::load(env, id)?;
         if escrow.status != EscrowStatus::Funded {
             return Err(EscrowError::UnauthorizedState);
@@ -183,6 +191,7 @@ impl EscrowContract {
 
     /// An agreement can be cancelled only before it is funded.
     pub fn cancel(env: &Env, id: u64) -> Result<(), EscrowError> {
+        Self::bump_instance_ttl(env);
         let mut escrow = Self::load(env, id)?;
         if escrow.status != EscrowStatus::Created {
             return Err(EscrowError::UnauthorizedState);
@@ -196,7 +205,12 @@ impl EscrowContract {
     }
 
     pub fn get_escrow(env: &Env, id: u64) -> Result<Escrow, EscrowError> {
+        Self::bump_instance_ttl(env);
         Self::load(env, id)
+    }
+
+    fn bump_instance_ttl(env: &Env) {
+        env.storage().instance().extend_ttl(ESCROW_TTL_THRESHOLD, ESCROW_TTL_EXTEND_TO);
     }
 
     fn load(env: &Env, id: u64) -> Result<Escrow, EscrowError> {
@@ -397,10 +411,14 @@ mod test {
 
         env.ledger().with_mut(|ledger| ledger.sequence_number += 450_000);
         let _ = client.get_escrow(&21);
-        let ttl = env.as_contract(&contract_id, || {
-            env.storage().persistent().get_ttl(&DataKey::Escrow(21))
+        let (ttl, instance_ttl) = env.as_contract(&contract_id, || {
+            (
+                env.storage().persistent().get_ttl(&DataKey::Escrow(21)),
+                env.storage().instance().get_ttl(),
+            )
         });
         assert!(ttl > ESCROW_TTL_THRESHOLD);
+        assert!(instance_ttl > ESCROW_TTL_THRESHOLD);
     }
 
 }

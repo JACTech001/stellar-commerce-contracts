@@ -1,22 +1,27 @@
 # Contract architecture
 
-## Initial scope
+## Escrow scope
 
-The first Soroban contract is an escrow primitive. The current code is only a deployable interface shell with constructor-set administrator metadata and a version getter. It does not custody tokens or represent a payment.
+The Soroban escrow contract represents one immutable agreement per deployed instance. The constructor stores the buyer, seller, token contract, exact positive amount, and future expiry timestamp. It rejects identical buyer/seller addresses, non-positive amounts, and expiry values that are not in the future.
 
-## Intended lifecycle (design target)
+## Lifecycle
 
-- `CREATED`: agreement exists; no funds have moved.
-- `FUNDED`: the customer has funded the exact agreed amount.
-- `RELEASED`: funds have been transferred to the agreed beneficiary.
-- `REFUNDED`: funds have been returned to the customer.
-- `CANCELLED`: an unfunded agreement was cancelled.
+| State | Entry condition | Permitted transition |
+| --- | --- | --- |
+| `CREATED` | Constructor completed | Buyer funds exact amount → `FUNDED` |
+| `FUNDED` | Buyer token transfer succeeds | Buyer approves release → `RELEASED`; or after expiry buyer approves refund → `REFUNDED` |
+| `RELEASED` | Seller received exact amount | Terminal |
+| `REFUNDED` | Buyer received exact amount after expiry | Terminal |
 
-The transition rules, expiry behavior, token interface, and dispute policy must be finalized before lifecycle methods are implemented.
+Each instance has fixed terms. There is no method to change the buyer, seller, token, amount, or expiry after construction. One-time state checks prevent repeat funding, release, and refund. Soroban invocation atomicity ensures a failed token transfer reverts the invocation rather than persisting a successful state transition.
 
 ## Trust boundaries
 
-- The Soroban contract is authoritative for escrow state.
-- The backend indexes and verifies network activity; its database is not proof of settlement.
+- The Soroban contract is authoritative for escrow state and token transfers.
+- The backend may index and verify network activity; its database is not proof of settlement.
 - The frontend must not represent a submitted transaction hash as a confirmed payment.
 - Wallet signing remains with the customer or merchant wallet. The application must never collect seed phrases or private keys.
+
+## Explicit non-goals in this iteration
+
+Dispute arbitration, partial payouts, multi-party approvals, admin recovery, and upgrade governance are not implemented. The contract is experimental and has not undergone an independent security audit.

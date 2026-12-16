@@ -169,8 +169,8 @@ mod test {
         let seller = Address::generate(&env);
         let issuer = Address::generate(&env);
         let token_id = env.register_stellar_asset_contract_v2(issuer.clone()).address();
-        let amount = 500;
-        let expiry = 100;
+        let amount: i128 = 500;
+        let expiry: u64 = 100;
         let contract_id = env.register(
             EscrowContract,
             (&buyer, &seller, &token_id, &amount, &expiry),
